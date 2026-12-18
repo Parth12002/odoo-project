@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
         }));
 
         root.addView(text("Force-close ad after N seconds (if no close button is found)", 13, true));
-        etClose = number("30", sp.getInt(Prefs.CLOSE_AFTER, 30));
+        etClose = number("35", sp.getInt(Prefs.CLOSE_AFTER, 35));
         root.addView(etClose);
 
         root.addView(text("Stop after N ads (0 = never)", 13, true));
@@ -216,7 +216,7 @@ public class MainActivity extends Activity {
         sp.edit()
                 .putFloat(Prefs.SKIP_X, f(etX, 84) / 100f)
                 .putFloat(Prefs.SKIP_Y, f(etY, 94) / 100f)
-                .putInt(Prefs.CLOSE_AFTER, (int) f(etClose, 30))
+                .putInt(Prefs.CLOSE_AFTER, (int) f(etClose, 35))
                 .putInt(Prefs.MAX_LOOPS, (int) f(etMax, 0))
                 .putString(Prefs.EXTRA, etExtra.getText().toString())
                 .apply();

@@ -95,11 +95,15 @@ public class AdAutoService extends AccessibilityService {
         if (lc.startsWith("android.") || lc.startsWith("androidx.")) return;
         String pkg = e.getPackageName() == null ? "" : e.getPackageName().toString();
         if (pkg.equals("com.android.systemui") || pkg.equals(getPackageName())) return;
-        curClass = c;
         recent.add(pkg + " / " + c);
         while (recent.size() > 10) recent.remove(0);
+        String target = sp == null ? "" : sp.getString(Prefs.PKG, "");
+        if (!pkg.equals(target)) return;
+        curClass = c;
+        boolean hint = isAdClass(lc);
+        if (!hint && gameClass == null) gameClass = c;
         boolean differsFromGame = gameClass != null && !c.equals(gameClass);
-        adClass = isAdClass(lc) || differsFromGame;
+        adClass = hint || differsFromGame;
     }
 
     private boolean isAdClass(String c) {
@@ -138,7 +142,7 @@ public class AdAutoService extends AccessibilityService {
 
         // An ad click may have opened Play Store / browser: go back, relaunch if that fails.
         if (!pkg.isEmpty() && !pkg.equals(target)
-                && !pkg.equals("com.android.systemui") && !pkg.equals(getPackageName())) {
+                && !pkg.equals("com.android.systemui")) {
             if (now - lastAct > 3000) {
                 lastAct = now;
                 leftGameCount++;
@@ -156,7 +160,6 @@ public class AdAutoService extends AccessibilityService {
 
         switch (state) {
             case GAME:
-                if (!adClass && curClass != null) gameClass = curClass;
                 if (adClass) {
                     enterAd(now);
                     break;
@@ -223,12 +226,12 @@ public class AdAutoService extends AccessibilityService {
             return;
         }
 
-        int closeAfter = sp.getInt(Prefs.CLOSE_AFTER, 30);
+        int closeAfter = sp.getInt(Prefs.CLOSE_AFTER, 35);
         if (inAd >= closeAfter && now - lastAct >= 3000) {
             lastAct = now;
             int i = fallbackStep++ % 4;
-            if (i == 0) tap(0.06f, 0.075f);       // top-left X
-            else if (i == 1) tap(0.94f, 0.075f);  // top-right X
+            if (i == 0) tap(0.94f, 0.06f);        // top-right X
+            else if (i == 1) tap(0.06f, 0.075f);  // top-left X
             else if (i == 2) performGlobalAction(GLOBAL_ACTION_BACK);
             else tap(0.94f, 0.04f);
             setStatus("Ad " + inAd + "s: trying fallback close #" + fallbackStep);
@@ -292,7 +295,7 @@ public class AdAutoService extends AccessibilityService {
         for (String w : CLOSE_WORDS) {
             if (t.equals(w) || d.equals(w)) return true;
         }
-        if (d.contains("close") || t.contains("close")) return true;
+        if (d.contains("close") || (t.contains("close") && t.length() < 15)) return true;
         return id.contains("close") || id.contains("dismiss") || id.contains("skip");
     }
 
