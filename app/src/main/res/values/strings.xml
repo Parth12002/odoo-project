@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Ad Auto</string>
+    <string name="service_desc">Taps the Skip button in your chosen game, waits for the ad, then closes it. Nothing is collected or sent anywhere.</string>
+</resources>
