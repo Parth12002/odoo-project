@@ -46,7 +46,11 @@ public class AdAutoService extends AccessibilityService {
     private int fallbackStep = 0;
     private int leftGameCount = 0;
     private volatile boolean adClass = false;
+    private volatile String curClass = null;
+    private String gameClass = null;
+    private final java.util.ArrayList<String> recent = new java.util.ArrayList<>();
     private String lastStatus = "";
+    private long lastDump = 0;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -86,13 +90,16 @@ public class AdAutoService extends AccessibilityService {
         if (e == null || e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         CharSequence cn = e.getClassName();
         if (cn == null) return;
-        String c = cn.toString().toLowerCase();
-        if (isAdClass(c)) {
-            adClass = true;
-        } else if (!c.startsWith("android.") && !c.startsWith("androidx.")) {
-            // a real activity/window of the game came to the front
-            adClass = false;
-        }
+        String c = cn.toString();
+        String lc = c.toLowerCase();
+        if (lc.startsWith("android.") || lc.startsWith("androidx.")) return;
+        String pkg = e.getPackageName() == null ? "" : e.getPackageName().toString();
+        if (pkg.equals("com.android.systemui") || pkg.equals(getPackageName())) return;
+        curClass = c;
+        recent.add(pkg + " / " + c);
+        while (recent.size() > 10) recent.remove(0);
+        boolean differsFromGame = gameClass != null && !c.equals(gameClass);
+        adClass = isAdClass(lc) || differsFromGame;
     }
 
     private boolean isAdClass(String c) {
@@ -149,6 +156,7 @@ public class AdAutoService extends AccessibilityService {
 
         switch (state) {
             case GAME:
+                if (!adClass && curClass != null) gameClass = curClass;
                 if (adClass) {
                     enterAd(now);
                     break;
@@ -171,6 +179,7 @@ public class AdAutoService extends AccessibilityService {
                 if (adClass) {
                     enterAd(now);
                 } else if (now - stateSince > 8000) {
+                    saveDebug(root, "No ad detected after Skip tap");
                     state = GAME;
                     stateSince = now - 2500;
                     setStatus("No ad appeared, retrying");
@@ -202,6 +211,10 @@ public class AdAutoService extends AccessibilityService {
 
     private void handleAd(AccessibilityNodeInfo root, long now) {
         long inAd = (now - stateSince) / 1000;
+        if (inAd % 5 == 0 && now - lastDump > 4000) {
+            lastDump = now;
+            saveDebug(root, "Ad screen, " + inAd + "s");
+        }
         if (now - lastAct < 1500) return;
 
         if (root != null && clickClose(root)) {
@@ -340,6 +353,45 @@ public class AdAutoService extends AccessibilityService {
         sp.edit().putBoolean(Prefs.RUNNING, false).apply();
         releaseWake();
         setStatus(msg);
+    }
+
+    private void saveDebug(AccessibilityNodeInfo root, String why) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(why).append("\n");
+        sb.append("game class: ").append(gameClass).append("\n");
+        sb.append("current class: ").append(curClass).append("\n");
+        sb.append("ad detected: ").append(adClass).append("\n");
+        sb.append("recent windows:\n");
+        for (String r : recent) sb.append("  ").append(r).append("\n");
+        sb.append("screen items:\n");
+        if (root == null) {
+            sb.append("  (none readable)\n");
+        } else {
+            ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
+            q.add(root);
+            int seen = 0, listed = 0;
+            while (!q.isEmpty() && seen < 400 && listed < 50) {
+                AccessibilityNodeInfo n = q.poll();
+                seen++;
+                if (n == null) continue;
+                String t = lower(n.getText()), d = lower(n.getContentDescription());
+                String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+                if (!t.isEmpty() || !d.isEmpty() || !id.isEmpty()) {
+                    Rect r = new Rect();
+                    n.getBoundsInScreen(r);
+                    sb.append("  text=").append(t).append(" desc=").append(d)
+                            .append(" id=").append(id).append(" ")
+                            .append(r.toShortString()).append("\n");
+                    listed++;
+                }
+                for (int i = 0; i < n.getChildCount(); i++) {
+                    AccessibilityNodeInfo c = n.getChild(i);
+                    if (c != null) q.add(c);
+                }
+            }
+            if (listed == 0) sb.append("  (no readable text, nodes seen: ").append(seen).append(")\n");
+        }
+        sp.edit().putString(Prefs.DEBUG, sb.toString()).apply();
     }
 
     private void setStatus(String s) {

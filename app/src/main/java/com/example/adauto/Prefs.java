@@ -13,6 +13,7 @@ final class Prefs {
     static final String RUNNING = "running";
     static final String DONE = "done";
     static final String STATUS = "status";
+    static final String DEBUG = "debug";
 
     private Prefs() {
     }

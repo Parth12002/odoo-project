@@ -123,6 +123,25 @@ public class MainActivity extends Activity {
 
         tvStatus = text("", 15, true);
         root.addView(tvStatus);
+        root.addView(button("Show debug info (copy and send to me)", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final String d = sp.getString(Prefs.DEBUG, "Nothing recorded yet. Press START and let it run for a minute first.");
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Debug info")
+                        .setMessage(d)
+                        .setPositiveButton("Copy", new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface di, int w) {
+                                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("debug", d));
+                                Toast.makeText(MainActivity.this, "Copied", Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                        .setNegativeButton("Close", null)
+                        .show();
+            }
+        }));
 
         setContentView(sv);
     }
